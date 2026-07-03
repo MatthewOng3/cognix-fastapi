@@ -1,6 +1,7 @@
 # Cognix AI Server
 
 A FastAPI-based AI server for the Cognix application.
+User sends a request through chat -> AI ingest information and finds previous context -> Generates tasks for coder agents to work on -> Test Code in a Docker environment -> Push new code to user app which updates in their dev preview. -> User can publish their app to production environment if they wish with a click of a button.
 
 ## Setup
 
