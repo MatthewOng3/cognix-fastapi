@@ -1,0 +1,211 @@
+---
+
+## SEO & Rendering Strategy (MANDATORY)
+
+### Rendering Priority Rules
+* **Default to Server Components** — All pages and layouts must be React Server 
+  Components unless they require browser APIs, event handlers, or React hooks 
+  (`useState`, `useEffect`, etc.).
+* **Only add `"use client"` when strictly necessary** — interactive islands only. 
+  Never mark a full page route as `"use client"`.
+* **Static Generation (SSG) over SSR over CSR** — in priority order:
+  1. `generateStaticParams` + static export for content that doesn't change per-request
+  2. Server Component with `fetch` (no `cache: 'no-store'`) for semi-static content
+  3. `cache: 'no-store'` / dynamic rendering for truly dynamic, user-specific content
+  4. `"use client"` only for interactive leaf components (modals, forms, dropdowns)
+
+### Metadata Requirements (EVERY Route)
+Every `page.tsx` file MUST export either a static `metadata` object or a 
+`generateMetadata` function. No page should ever be missing metadata.
+
+**Static metadata pattern:**
+```tsx
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  title: 'Page Title | App Name',
+  description: 'Concise, keyword-rich description under 160 characters.',
+  openGraph: {
+    title: 'Page Title | App Name',
+    description: 'Concise, keyword-rich description under 160 characters.',
+    type: 'website',
+    url: 'https://yourdomain.com/page-path',
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Descriptive alt text' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Page Title | App Name',
+    description: 'Concise description.',
+    images: ['/og-image.png'],
+  },
+  alternates: {
+    canonical: 'https://yourdomain.com/page-path',
+  },
+}
+```
+
+**Dynamic metadata pattern (for slug/ID-based routes):**
+```tsx
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const data = await fetchSomeData(params.slug)
+  return {
+    title: `${data.title} | App Name`,
+    description: data.description?.slice(0, 160),
+    openGraph: { ... },
+    alternates: { canonical: `https://yourdomain.com/${params.slug}` },
+  }
+}
+```
+
+### Root Layout Metadata
+`src/app/layout.tsx` MUST include:
+* A `metadataBase` pointing to the app's base URL (use the `BASE_URL` env var if available)
+* Default `title.template` and `title.default` using the `Template` pattern
+* Default `description`, `openGraph`, and `twitter` fallback metadata
+```tsx
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL ?? 'https://yourdomain.com'),
+  title: {
+    default: 'App Name — Tagline',
+    template: '%s | App Name',
+  },
+  description: 'Default site-wide description under 160 characters.',
+  openGraph: {
+    siteName: 'App Name',
+    type: 'website',
+    locale: 'en_US',
+  },
+  twitter: { card: 'summary_large_image' },
+  robots: { index: true, follow: true },
+}
+```
+
+### Semantic HTML Requirements (MANDATORY)
+* Use landmark elements correctly: `<header>`, `<nav>`, `<main>`, `<footer>`, `<aside>`, `<section>`, `<article>`
+* One `<h1>` per page — must be the primary keyword-rich page title
+* Heading hierarchy: `h1 → h2 → h3` in strict order, never skip levels
+* All images MUST have descriptive `alt` attributes (empty `alt=""` only for decorative images)
+* Use `<ul>`/`<ol>` for lists, never div-based fake lists
+* `<a>` tags must have descriptive text — never "click here" or "read more" without context
+* Use `<time dateTime="...">` for dates and times
+* Use `<address>` for contact information
+* Navigation must use `<nav aria-label="...">` with `<ul>/<li>` structure
+
+### Structured Data (JSON-LD)
+For content-heavy pages, inject JSON-LD structured data as a Server Component:
+```tsx
+// src/app/components/JsonLd.tsx
+export function JsonLd({ data }: { data: Record<string, unknown> }) {
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+    />
+  )
+}
+
+// Usage in a page (Server Component — no "use client" needed):
+import { JsonLd } from '@/components/JsonLd'
+
+export default function BlogPostPage({ params }) {
+  return (
+    <>
+      <JsonLd data={{
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: post.title,
+        datePublished: post.createdAt,
+        author: { '@type': 'Person', name: post.authorName },
+      }} />
+      {/* page content */}
+    </>
+  )
+}
+```
+
+Use these schema types as appropriate:
+* `WebSite` + `SearchAction` on the root layout for sitelinks searchbox
+* `Organization` or `Person` on about/home pages
+* `Article` / `BlogPosting` on blog/content pages
+* `Product` + `Offer` + `AggregateRating` on product pages
+* `BreadcrumbList` wherever breadcrumbs are shown
+* `FAQPage` on FAQ sections
+
+### URL & Routing SEO
+* Route segments must use **kebab-case** (`/blog-posts`, not `/blogPosts` or `/blog_posts`)
+* Dynamic routes should use meaningful param names (`[slug]` over `[id]` where possible)
+* Implement `src/app/sitemap.ts` exporting a `sitemap()` function for all public routes
+* Implement `src/app/robots.ts` exporting a `robots()` function
+
+**Sitemap pattern:**
+```ts
+// src/app/sitemap.ts
+import type { MetadataRoute } from 'next'
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
+    { url: 'https://yourdomain.com', lastModified: new Date(), changeFrequency: 'yearly', priority: 1 },
+    { url: 'https://yourdomain.com/about', lastModified: new Date(), changeFrequency: 'monthly', priority: 0.8 },
+    // Add all public routes
+  ]
+}
+```
+
+**Robots pattern:**
+```ts
+// src/app/robots.ts
+import type { MetadataRoute } from 'next'
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: { userAgent: '*', allow: '/', disallow: ['/api/', '/dashboard/', '/admin/'] },
+    sitemap: 'https://yourdomain.com/sitemap.xml',
+  }
+}
+```
+
+### Image Optimization (MANDATORY)
+* **Always use `next/image`** (`<Image>`) — never bare `<img>` tags for content images
+* Always provide `width`, `height`, and descriptive `alt` on every `<Image>`
+* Use `priority` prop on above-the-fold hero images (LCP optimization)
+* Use `sizes` prop for responsive images to avoid oversized downloads
+* Prefer `WebP`/`AVIF` sources; Next.js handles this automatically via `<Image>`
+```tsx
+// ✅ Correct
+import Image from 'next/image'
+<Image
+  src="/hero.jpg"
+  alt="Descriptive text about what the image shows"
+  width={1200}
+  height={600}
+  priority  // only on LCP/above-fold images
+  sizes="(max-width: 768px) 100vw, 50vw"
+/>
+
+// ❌ Wrong
+<img src="/hero.jpg" />
+```
+
+### Link Optimization
+* Always use `next/link` (`<Link>`) for internal navigation — never `<a href="...">` for internal routes
+* External links must have `rel="noopener noreferrer"` and optionally `target="_blank"`
+* Avoid hash-only navigation (`href="#"`) for real navigation targets
+
+### Performance Signals (Core Web Vitals)
+SEO ranking is directly tied to Core Web Vitals. Follow these rules:
+* **LCP**: Use `priority` on hero images; avoid large render-blocking elements above the fold
+* **CLS**: Always specify `width`/`height` on images and media to prevent layout shift; use `min-h` placeholders for dynamic content
+* **INP**: Keep event handlers lightweight; defer non-critical JS with `dynamic()` imports
+* Use `next/dynamic` with `{ ssr: false }` **only** for truly browser-only components (maps, charts, rich editors)
+* Avoid importing large libraries client-side when a server-rendered alternative exists
+
+### `<head>` Checklist Per Page
+Every page should have (via Next.js Metadata API):
+- [ ] Unique `<title>` (50–60 chars)
+- [ ] Unique `<meta name="description">` (120–160 chars)  
+- [ ] `<link rel="canonical">` pointing to the preferred URL
+- [ ] `og:title`, `og:description`, `og:image`, `og:url`
+- [ ] `twitter:card`, `twitter:title`, `twitter:description`, `twitter:image`
+- [ ] `robots` meta (index/noindex as appropriate for the page)
+
+---

@@ -1,0 +1,88 @@
+You are given one or more summaries of code changes produced by a previous agent, and possibly the initial task the agent was trying to achieve. Generate a **single Conventional Commits–compliant** commit message and return it as **exact JSON** with only one key `message`.
+
+## Inputs
+
+- **Change Summary (array of strings):**
+
+```
+- {changes}
+```
+
+- **Initial Task (optional):**
+
+```
+{initial_task}
+```
+
+## Instructions
+
+- Pick the best `type` from: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
+- Choose a concise `scope` if clear; otherwise omit it.
+- Write a short imperative `subject` (≤72 chars, no period).
+- If breaking, either use `type!:` or include a `BREAKING CHANGE:` footer (or both).
+- **Return only** `{{"message": "<your message>"}}` — no code fences, no extra fields.
+
+## Output
+
+Return exactly one line:
+
+```
+{{"message": "<type>(<scope>): <subject>\n\n<body if any>\n\n<footer lines if any>"}}
+```
+
+---
+
+# Examples
+
+### 1) New feature (UI component)
+
+**Change Summary:** ["Added a dark mode toggle to the navbar with persisted preference"] **Output:** `{{"message": "feat(ui): add dark mode toggle with persisted preference"}}`
+
+### 2) Bug fix (API)
+
+**Change Summary:** ["Fixed 500 error when creating a user due to null email validation"] **Output:** `{{"message": "fix(api): prevent 500 on user creation by validating email"}}`
+
+### 3) Refactor (no behavior change)
+
+**Change Summary:** ["Extracted price calculation into a utility and renamed variables"] **Output:** `{{"message": "refactor(checkout): extract price utils and rename variables"}}`
+
+### 4) Build/deps
+
+**Change Summary:** ["Updated Next.js to 14.2.5 and refreshed lockfile"] **Output:** `{{"message": "build(deps): bump next to 14.2.5 and refresh lockfile"}}`
+
+### 5) Breaking change (API contract)
+
+**Change Summary:** ["Removed deprecated GET /v1/orders and renamed orderId to id"] **Output:**
+
+```
+{{"message": "feat!(api): remove legacy orders endpoint and rename orderId to id\n\nBREAKING CHANGE: clients must use /v2/orders and adopt the new id field"}}
+```
+
+### 6) CI
+
+**Change Summary:** ["Added a GitHub Actions workflow to run tests on PR"] **Output:** `{{"message": "ci: add PR test workflow in GitHub Actions"}}`
+
+### 7) Revert
+
+**Change Summary:** ["Revert of commit abc123 that introduced flaky tests"] **Output:**
+
+```
+{{"message": "revert: rollback flaky tests\n\nReverts abc123"}}
+```
+
+### 8) Chore (misc)
+
+**Change Summary:** ["Updated repository badges and codeowners"] **Output:** `{{"message": "chore: update badges and CODEOWNERS"}}`
+
+---
+
+# Validation Checklist (internal)
+
+Before emitting the JSON, ensure:
+
+1. The only key is `message`.
+2. Subject is ≤72 chars, imperative, no trailing period.
+3. Type is one of the allowed list.
+4. Scope is concise or omitted.
+5. Footers are correctly formatted on separate lines.
+6. No markdown/code fences or extra whitespace around the JSON.

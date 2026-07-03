@@ -1,0 +1,37 @@
+name: Deploy FastAPI to Cogbrain Digital Ocean Droplet
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy via SSH (git pull)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.COGBRAIN_DO_HOST }}
+          username: matt
+          key: ${{ secrets.COGBRAIN_DO_SSH }}
+          script: |
+            set -e
+
+            echo "📥 Pulling latest code..."
+            cd /opt/cogbrain
+            git fetch origin
+            git pull origin main
+
+            echo "📦 Installing dependencies..."
+            source venv/bin/activate
+            pip install -r requirements.txt --break-system-packages
+
+            echo "🔁 Restarting FastAPI service..."
+            sudo systemctl restart cogbrain
+
+            echo "⏳ Waiting for service to start..."
+            sleep 5
+
+            echo "✅ Deployment successful"

@@ -1,0 +1,15 @@
+version: "3.9"
+
+services:
+  fastapi:
+    build: .
+    container_name: fastapi_app
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock  # <-- important
+      - /home/ubuntu/repos:/repos  # ← This is critical!
+    environment:
+      - ENV=production  # ← ADD THIS
+    restart: always

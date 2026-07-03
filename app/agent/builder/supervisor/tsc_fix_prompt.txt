@@ -1,0 +1,24 @@
+AUTOMATED TYPESCRIPT FIX
+
+The latest implementation introduced TypeScript compile errors that must be fixed before continuing.
+
+Original user request:
+"{original_query}"
+
+Your task right now is only to repair the TypeScript issues shown below so the project can compile again while still honoring the original user request.
+
+{files_section}
+
+TYPESCRIPT ERRORS:
+{tsc_errors}
+
+Instructions:
+- Focus only on the files implicated by the errors, plus any directly related files required to resolve them correctly.
+- Do not add new features, redesign working code, or perform broad refactors.
+- Preserve the intended behavior from the user's original request.
+- Fix the true root cause of each error, not just the surface symptom.
+- Resolve issues such as wrong imports, missing exports, invalid props, incorrect types, null/undefined handling, bad function signatures, and mismatched return values.
+- If an import targets a file or symbol that does not exist, either correct the import or create the missing export only if that is clearly the intended architecture.
+- Keep changes minimal, targeted, and production-safe.
+- After making fixes, make sure every listed TypeScript error is addressed.
+

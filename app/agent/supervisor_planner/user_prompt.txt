@@ -1,0 +1,54 @@
+I will give a **product document** that describes an application idea. Your job is to create **5–7 broad, high-level coding tasks** that cover the main pieces of functionality for the application. Each task should:
+
+- Have a short `description` for humans to read.
+- Have a long `instruction` that explains the technical details, reasoning, and steps needed to implement it.
+- Populate the `style_kit` field if the task involves UI or design work. This field must always be a single plain natural-language string. It should describe how to design UI components (colors, typography, border radius, spacing scale, what theme you are going for(example modern brutalist etc, could reference prominent design styles), etc.) It doesn’t need to follow a strict structure — just enough information that an AI coder agent can apply it to Tailwind/Shadcn components. Null otherwise.
+- If no design implications exist, set style_kit to null. Never output JSON, arrays, or objects inside style_kit — only a descriptive string.
+- Only include coding-related tasks (frontend, backend, database).
+- Be broad enough to represent a key part of the system (e.g., *authentication flows*, *database schema*, *main editor UI*), not trivial page-by-page tasks.
+
+Return your response as a JSON object with a `tasks` field as specified above.
+
+<EXAMPLE>
+**Example input product doc:**
+
+> "AI Medical Transcription Website: users can log in, record audio, send it to an AI model for transcription, manage their transcript templates, and access them from a dashboard."
+
+**Example expected output:**
+
+```json
+{{
+  "tasks": [
+    {{
+      "description": "Design database schema for patients and transcriptions",
+      "instruction": "Create a Supabase schema with tables for patients, visits, and transcription records. Include relationships such as one patient → many visits, one visit → many transcription records. Define columns like patient_id, visit_date, audio_url, transcript_text, created_at. Apply Row Level Security policies to restrict access by authenticated user.",
+      "style_kit": null
+    }},
+    {{
+      "description": "Build audio recording and upload system",
+      "instruction": "Implement a frontend audio recording component using the MediaRecorder API, with controls for start, pause, stop, and playback. On save, upload audio files to Supabase Storage and create a metadata record in the database. Ensure the system handles errors, browser compatibility, and large audio file uploads.",
+      "style_kit": null
+    }},
+    {{
+      "description": "Implement AI transcription service integration",
+      "instruction": "Create an API route in Next.js that accepts audio file references, sends them to an external transcription API (such as OpenAI Whisper), and stores the transcript results in the Supabase database. Handle authentication so only logged-in users can request transcriptions. Manage rate limiting and error handling for failed API calls.",
+      "style_kit": null
+    }},
+    {{
+      "description": "Create transcript template management system",
+      "instruction": "Allow users to define, edit, and save transcript templates. Store templates in a dedicated Supabase table linked to user_id. Provide a UI for editing template text with placeholders. When transcripts are generated, allow users to apply templates for formatting.",
+      "style_kit": "Modern Brutalist — bold typography with Space Grotesk (extrabold uppercase for headings, regular for body), high contrast, raw edges, no shadows. Colors: Primary #111827 (dark slate), Secondary #F43F5E (vivid red), Background #F3F4F6 (light gray), Surface #FFFFFF (white), Highlight #EAB308 (amber). Borders are sharp (1px solid #111827)."
+    }},
+    {{
+      "description": "Develop patient dashboard UI",
+      "instruction": "Build a dashboard layout with navigation using Shadcn components. Display a list of patients, their visits, and associated transcripts. Include pagination, search, and sorting. Each transcript should link to a detail view where users can view the audio file, transcription, and applied template formatting.",
+      "style_kit": "Design the UI in an organic flow style with soft, fluid, asymmetrical shapes and wavy curves instead of rigid corners or straight lines. Use gradients inspired by natural elements (oceans, plants, landscapes) with seamless blends rather than sharp contrasts. Typography should be rounded, friendly, and approachable (e.g., Nunito, Quicksand). Buttons should feature smooth curves, rounded corners, and gentle hover animations such as soft scaling or color blending. Backgrounds should use extremely light tones of blue, grey, and orange, layered with subtle organic patterns or gradients. Cards and containers should flow with curved edges and softly blended layers, avoiding rigid grids. Header and footer should use flowing, asymmetrical shapes or gently curved bars, blending naturally with the rest of the layout. The overall aesthetic must feel natural, warm, and fluid, prioritizing seamless harmony over contrast."
+    }}
+  ]
+}}
+```
+</EXAMPLE>
+
+<PRODUCT_DOCUMENT>
+{product_document}
+</PRODUCT_DOCUMENT>

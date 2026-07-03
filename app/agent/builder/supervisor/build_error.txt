@@ -1,0 +1,18 @@
+AUTOMATED ERROR FIX — TypeScript errors were detected after the previous build attempt.
+
+The original user request was: "{original_query}"
+
+Your ONLY job right now is to fix the TypeScript errors below.
+DO NOT add new features. DO NOT refactor. DO NOT modify files unrelated to these errors.
+
+{files_section}
+
+TYPESCRIPT ERRORS:
+{tsc_errors}
+
+FIXING INSTRUCTIONS:
+- Read every affected file listed above before changing anything
+- Fix broken import paths, missing exports, and type mismatches
+- If a file being imported does not exist, either create it with the correct exports or fix the import to point to the correct existing file
+- Preserve all existing functionality — only change what is necessary to fix the errors
+- After fixing, verify your changes resolve each error listed above

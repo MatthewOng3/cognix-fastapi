@@ -1,0 +1,549 @@
+# SEO Optimization Instructions for Next.js Frontend Pages
+
+You have retrieved these instructions because this page requires search engine optimization.
+Follow every rule below precisely when creating or editing this frontend file.
+
+---
+
+## 1. Rendering Strategy (MANDATORY — choose in priority order)
+
+Default to the highest-priority rendering strategy that the page's data requirements allow.
+Never use a lower-priority strategy when a higher one is possible.
+
+| Priority | Strategy | When to use |
+|----------|----------|-------------|
+| 1 (best) | `generateStaticParams` + static export (SSG) | Content that doesn't change per-request (blog posts, product pages with known slugs) |
+| 2 | Server Component with `fetch` (no `cache: 'no-store'`) | Semi-static content, revalidated periodically |
+| 3 | `cache: 'no-store'` / dynamic rendering | Truly dynamic, personalized, or real-time content |
+| 4 (last resort) | `"use client"` | Interactive leaf components ONLY (modals, forms, dropdowns, charts) |
+
+**Rules:**
+- All pages and layouts MUST be React Server Components by default.
+- Only add `"use client"` when the component strictly requires browser APIs, event handlers,
+  or React hooks (`useState`, `useEffect`, etc.).
+- Never mark a full page route as `"use client"`.
+- If a page needs both server-rendered content AND interactivity, extract the interactive
+  parts into a separate `ClientComponent.tsx` and import it into the Server Component page.
+- Use `next/dynamic` with `{{ ssr: false }}` ONLY for truly browser-only components
+  (maps, rich text editors, WebGL). Never use it as a shortcut to avoid Server Components.
+
+```tsx
+// ✅ CORRECT — Server Component page with interactive island
+// app/products/[slug]/page.tsx
+export default async function ProductPage({ params }) {{
+  const product = await fetchProduct(params.slug); // server-side fetch
+  return (
+    <main>
+      <h1>{product.name}</h1>
+      <ProductGallery images={product.images} />     {{/* Server Component */}}
+      <AddToCartButton productId={product.id} />     {{/* "use client" component */}}
+    </main>
+  );
+}}
+
+// ❌ WRONG — entire page as client component
+"use client";
+export default function ProductPage() {{
+  const [product, setProduct] = useState(null);
+  useEffect(() => {{ fetch("/api/product").then(...) }}, []); // crawler sees empty div
+}}
+```
+
+---
+
+## 2. Metadata (REQUIRED on every SEO page)
+
+> **Base URL:** The project's base URL is provided to you under the `Base Url` section of
+> your instructions. Use that value everywhere you see `BASE_URL` below. Never hardcode
+> `https://yourdomain.com` — always substitute the real Base URL from your instructions.
+
+### Root Layout — configure once in `src/app/layout.tsx`
+
+The root layout MUST set `metadataBase` and template defaults. All page-level metadata
+inherits from this and overrides what it needs.
+
+```tsx
+import type {{ Metadata }} from 'next'
+
+export const metadata: Metadata = {{
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL ?? 'BASE_URL'),
+  title: {{
+    default: 'App Name — Tagline',
+    template: '%s | App Name',   // Page titles render as "Page Title | App Name"
+  }},
+  description: 'Default site-wide description under 160 characters.',
+  openGraph: {{
+    siteName: 'App Name',
+    type: 'website',
+    locale: 'en_US',
+  }},
+  twitter: {{ card: 'summary_large_image' }},
+  robots: {{ index: true, follow: true }},
+}}
+```
+
+### Static Pages — export a `metadata` object
+
+Use for pages where content is known at build time (marketing, pricing, about, etc.).
+
+```tsx
+import type {{ Metadata }} from 'next'
+
+export const metadata: Metadata = {{
+  title: 'Page Title',                              // Rendered as "Page Title | App Name" via template
+  description: 'Concise, keyword-rich description under 160 characters.',
+  alternates: {{
+    canonical: 'BASE_URL/page-path',               // Replace BASE_URL with value from Base Url section
+  }},
+  openGraph: {{
+    title: 'Page Title | App Name',
+    description: 'Concise, keyword-rich description under 160 characters.',
+    type: 'website',
+    url: 'BASE_URL/page-path',
+    images: [{{ url: '/og-image.png', width: 1200, height: 630, alt: 'Descriptive alt text' }}],
+  }},
+  twitter: {{
+    card: 'summary_large_image',
+    title: 'Page Title | App Name',
+    description: 'Concise description.',
+    images: ['/og-image.png'],
+  }},
+}}
+```
+
+### Dynamic Pages — export `generateMetadata()`
+
+Use for slug/ID-based routes (blog posts, products, job listings, etc.).
+
+```tsx
+import type {{ Metadata }} from 'next'
+
+export async function generateMetadata({{ params }}: Props): Promise<Metadata> {{
+  const data = await fetchPageData(params.slug)   // reuses Next.js fetch cache — no extra request
+  return {{
+    title: data.title,                             // Template applies: "Post Title | App Name"
+    description: data.description?.slice(0, 160),
+    alternates: {{
+      canonical: `BASE_URL/${{params.slug}}`,      // BASE_URL from Base Url section
+    }},
+    openGraph: {{
+      title: `${{data.title}} | App Name`,
+      description: data.description?.slice(0, 160),
+      type: 'article',                             // Use 'article' for blog/news, 'website' otherwise
+      url: `BASE_URL/${{params.slug}}`,
+      images: [{{ url: data.ogImageUrl, width: 1200, height: 630, alt: data.imageAlt }}],
+    }},
+    twitter: {{
+      card: 'summary_large_image',
+      title: data.title,
+      description: data.description?.slice(0, 160),
+      images: [data.ogImageUrl],
+    }},
+    robots: {{
+      index: true,
+      follow: true,
+      googleBot: {{
+        index: true,
+        follow: true,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      }},
+    }},
+  }}
+}}
+```
+
+**Metadata rules:**
+- Every `page.tsx` MUST export either `metadata` or `generateMetadata`. No exceptions.
+- Title: 50–60 characters. Primary keyword must appear in the first half.
+- Description: 120–160 characters. Write for humans — it directly affects click-through rate.
+- Canonical URL: Always set as an absolute URL. Prevents duplicate content penalties.
+- OG image URL: Must be absolute. Relative paths will not work with social scrapers.
+- Never set `robots: { index: false }` on a public SEO page.
+
+---
+
+## 3. Semantic HTML (MANDATORY)
+* Use landmark elements correctly to give crawlers a clear structure.
+**Placeholder href="#" is banned on SEO pages:**
+Never use `href="#"` on anchor tags. Lighthouse flags these as non-crawlable links
+and they contribute to the "Links are crawlable" failure. For links that have no
+destination yet, use a `<button>` element instead, or omit the link entirely.
+
+❌ WRONG: <a href="#">About</a>
+✅ CORRECT: <button type="button">About</button>  (if no real URL exists yet)
+✅ CORRECT: <Link href="/about">About</Link>  (if the page exists)
+
+** Exampe ** :
+```tsx
+export default async function Page() {{
+  return (
+    <>
+      <header>
+        <nav aria-label="Main navigation">
+          <ul>
+            <li><Link href="/">Home</Link></li>
+            <li><Link href="/blog">Blog</Link></li>
+          </ul>
+        </nav>
+      </header>
+
+      <main>
+        <article>                               {{/* blog posts, news, standalone content */}}
+          <header>
+            <h1>Primary Keyword-Rich Page Title</h1>   {{/* ONE h1 per page */}}
+            <p>By <address>Author Name</address> · <time dateTime="2024-01-15">January 15, 2024</time></p>
+          </header>
+
+          <section aria-labelledby="section-heading-1">
+            <h2 id="section-heading-1">Secondary Topic</h2>
+            <p>Body content...</p>
+            <ul>                                {{/* Use ul/ol, never div-based lists */}}
+              <li>Item one</li>
+              <li>Item two</li>
+            </ul>
+          </section>
+
+          <section aria-labelledby="section-heading-2">
+            <h2 id="section-heading-2">Another Topic</h2>
+            <h3>Sub-topic</h3>
+          </section>
+        </article>
+
+        <aside aria-label="Related articles">
+          {{/* supplementary content — sidebars, related links */}}
+        </aside>
+      </main>
+
+      <footer>
+        <address>Contact: hello@yourdomain.com</address>
+      </footer>
+    </>
+  )
+}}
+```
+
+**Heading rules:**
+- Exactly ONE `<h1>` per page. It must contain the primary keyword. Match it to the page `title`.
+- Strict hierarchy: `h1 → h2 → h3`. Never skip a level (e.g., h1 → h3 is invalid).
+- Headings must read naturally — do not stuff keywords into every heading.
+
+**Element rules:**
+- `<main>` — wraps primary content. One per page.
+- `<article>` — self-contained content (blog post, product detail, news item).
+- `<section>` — thematic grouping. Must have an associated heading.
+- `<nav aria-label="...">` — always wrap navigation in `<ul><li>` structure.
+- `<aside>` — supplementary content (sidebars, related links, ads).
+- `<address>` — contact information only.
+- `<time dateTime="ISO-8601">` — all dates and times.
+- `<ul>` / `<ol>` — all lists. Never use div-based fake lists.
+- Never use `<div>` where a semantic element applies.
+
+**Link rules:**
+- `<a>` / `<Link>` anchor text must be descriptive. Never "click here", "read more", or "learn more" alone.
+- Always use `next/link` (`<Link>`) for internal navigation. Never `<a href="...">` for internal routes.
+- External links must have `rel="noopener noreferrer"` and optionally `target="_blank"`.
+- `rel="nofollow"` only for paid links or untrusted user-generated content.
+- Every SEO page should link to at least 2–3 relevant internal pages.
+
+---
+
+## 4. Images (MANDATORY)
+
+Every content image MUST use Next.js `<Image>`. Never use a raw `<img>` tag.
+
+```tsx
+import Image from 'next/image'
+
+// ✅ CORRECT — hero/above-fold image
+<Image
+  src={{product.imageUrl}}
+  alt="Red leather sofa with wooden legs — modern living room"  // specific, keyword-natural
+  width={{1200}}
+  height={{600}}
+  priority                                   // REQUIRED on the LCP/hero image
+  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 1200px"
+/>
+
+// ✅ CORRECT — below-fold image (lazy loaded by default)
+<Image
+  src={{post.thumbnailUrl}}
+  alt="Author headshot — Jane Smith"
+  width={{400}}
+  height={{400}}
+  sizes="(max-width: 768px) 50vw, 400px"
+/>
+
+// ❌ WRONG
+<img src={{product.imageUrl}} />
+<Image src={{product.imageUrl}} alt="" />       // empty alt on a content image
+<Image src={{hero}} alt="hero" priority={{false}} /> // LCP image without priority
+```
+
+**Rules:**
+- `alt`: Always descriptive for content images. Decorative images (icons, bg patterns) use `alt=""`.
+- `priority`: Set on the single largest above-the-fold image (the LCP element). This preloads it.
+  Do NOT set `priority` on multiple images or below-fold images.
+- `sizes`: Always provide for responsive images to prevent the browser downloading oversized files.
+- `width` + `height`: Always explicit — prevents Cumulative Layout Shift (CLS).
+- Next.js handles WebP/AVIF conversion automatically via `<Image>`. No need to convert manually.
+
+---
+
+## 5. JSON-LD Structured Data (REQUIRED — match schema type to page)
+
+Create a reusable `JsonLd` component and use it on all content-heavy pages.
+
+```tsx
+// src/components/JsonLd.tsx  (Server Component — no "use client")
+export function JsonLd({{ data }}: {{ data: Record<string, unknown> }}) {{
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+    />
+  )
+}}
+```
+
+Choose the schema type based on the page. Examples for common page types:
+
+### Article / Blog Post
+```tsx
+<JsonLd data={{
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: post.title,                      // Must match <h1>
+  description: post.description,
+  image: post.imageUrl,
+  datePublished: post.publishedAt,           // ISO 8601: "2024-01-15T00:00:00Z"
+  dateModified: post.updatedAt,
+  author: {{ '@type': 'Person', name: post.authorName, url: `BASE_URL/authors/${{post.authorSlug}}` }},
+  publisher: {{
+    '@type': 'Organization',
+    name: 'Brand Name',
+    logo: {{ '@type': 'ImageObject', url: 'BASE_URL/logo.png' }}
+  },}
+  mainEntityOfPage: {{ '@type': 'WebPage', '@id': `BASE_URL/blog/${{post.slug}}` }}
+}} />
+```
+
+### Product Page
+```tsx
+<JsonLd data={{
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: product.name,
+  description: product.description,
+  image: product.images,
+  brand: {{ '@type': 'Brand', name: product.brand }},
+  offers: {{
+    '@type': 'Offer',
+    price: product.price,
+    priceCurrency: 'USD',
+    availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+    url: `BASE_URL/products/${{product.slug}}`
+  }},
+  ...(product.reviewCount > 0 && {{
+    aggregateRating: {{
+      '@type': 'AggregateRating',
+      ratingValue: product.averageRating,
+      reviewCount: product.reviewCount
+    }}
+  }})
+}} />
+```
+
+### FAQ Page
+```tsx
+<JsonLd data={{
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map(faq => ({{
+    '@type': 'Question',
+    name: faq.question,
+    acceptedAnswer: {{ '@type': 'Answer', text: faq.answer }}
+  }}))
+}} />
+```
+
+### Job Posting
+```tsx
+<JsonLd data={{
+  '@context': 'https://schema.org',
+  '@type': 'JobPosting',
+  title: job.title,
+  description: job.description,
+  datePosted: job.postedAt,
+  validThrough: job.expiresAt,
+  employmentType: job.type,           // "FULL_TIME" | "PART_TIME" | "CONTRACT"
+  hiringOrganization: {{ '@type': 'Organization', name: job.company, sameAs: job.companyUrl }},
+  jobLocation: {{
+    '@type': 'Place',
+    address: {{
+      '@type': 'PostalAddress',
+      addressLocality: job.city,
+      addressRegion: job.state,
+      addressCountry: job.country
+    }}
+  }}
+}} />
+```
+
+### Root Layout — Site-wide schemas
+Add these to `src/app/layout.tsx` for sitelinks searchbox and brand identity:
+```tsx
+<JsonLd data={{
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  url: 'BASE_URL',
+  name: 'Brand Name',
+  potentialAction: {{
+    '@type': 'SearchAction',
+    target: 'BASE_URL/search?q={search_term_string}',
+    'query-input': 'required name=search_term_string'
+  }}
+}} />
+<JsonLd data={{
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'Brand Name',
+  url: 'BASE_URL',
+  logo: 'BASE_URL/logo.png',
+}} />
+```
+
+---
+
+## 6. Core Web Vitals (REQUIRED)
+
+Google uses Core Web Vitals as a direct ranking signal. Each metric has a target threshold.
+
+### LCP (Largest Contentful Paint) — target < 2.5s
+- Set `priority` on the hero `<Image>` (see Section 4). This is the single biggest LCP win.
+- Never lazy-load the above-the-fold image.
+- Fetch all critical page data server-side so content is in the initial HTML.
+- Avoid large render-blocking elements above the fold.
+
+### CLS (Cumulative Layout Shift) — target < 0.1
+- Always provide `width` and `height` on every `<Image>` — no exceptions.
+- Reserve space for dynamic content (ads, embeds) with fixed-height containers.
+- Never inject content above existing content after initial load.
+- Use `min-h` placeholder classes for content loaded asynchronously.
+
+### INP (Interaction to Next Paint) — target < 200ms
+- Keep event handlers in client components lightweight.
+- Defer non-critical JS using `next/dynamic`:
+  ```tsx
+  const HeavyChart = dynamic(() => import('@/components/HeavyChart'), {{
+    loading: () => <div className="h-64 animate-pulse bg-gray-200" />,
+  }})
+  ```
+- Avoid importing large libraries (e.g., lodash, moment) in client components.
+  Use server-side equivalents or tree-shakeable imports.
+
+---
+
+## 7. URL Structure (FLAG issues — do not rename files unilaterally)
+
+If the current page route does not follow these conventions, flag it in your final answer
+for the supervisor to resolve. Do not rename or move files without explicit instruction.
+
+** Example **:
+```
+✅ /blog/how-to-choose-a-sofa         — descriptive, kebab-case, keyword-rich
+✅ /products/red-leather-sofa
+✅ /jobs/senior-frontend-engineer
+
+❌ /blog/post?id=123                  — query params are crawled less reliably
+❌ /products/p_4829                   — non-descriptive ID
+❌ /blogPosts/myPost                  — camelCase not SEO-friendly
+❌ /blog_posts/my_post                — underscores are less preferred than hyphens
+```
+
+**Rules:**
+- All route segments must use kebab-case.
+- Dynamic routes should use `[slug]` over `[id]` wherever the content has a natural identifier.
+
+---
+
+## 8. Sitemap & Robots (VERIFY these exist — create if missing)
+
+The project must have both files. If either is missing, create it.
+
+```ts
+// src/app/sitemap.ts
+// Replace BASE_URL with the value from the Base Url section of your instructions
+import type {{ MetadataRoute }} from 'next'
+
+export default function sitemap(): MetadataRoute.Sitemap {{
+  return [
+    {{ url: 'BASE_URL', lastModified: new Date(), changeFrequency: 'yearly', priority: 1 }},
+    {{ url: 'BASE_URL/about', lastModified: new Date(), changeFrequency: 'monthly', priority: 0.8 }},
+    // For dynamic routes, fetch all slugs and map them here
+  ]
+}}
+```
+
+```ts
+// src/app/robots.ts
+// Replace BASE_URL with the value from the Base Url section of your instructions
+import type {{ MetadataRoute }} from 'next'
+
+export default function robots(): MetadataRoute.Robots {{
+  return {{
+    rules: {{
+      userAgent: '*',
+      allow: '/',
+      disallow: ['/api/', '/dashboard/', '/admin/', '/account/'],
+    }},
+    sitemap: 'BASE_URL/sitemap.xml',
+  }}
+}}
+```
+
+---
+
+## 9. Final Answer Checklist
+
+Before calling `final_answer`, verify every applicable item is addressed.
+If an item cannot be completed, state why explicitly so the supervisor can resolve it.
+
+**Metadata**
+- [ ] Root `layout.tsx` has `metadataBase`, `title.template`, default `description`, `openGraph`, `twitter`
+- [ ] Page exports `metadata` (static) or `generateMetadata()` (dynamic) — never missing
+- [ ] Title is 50–60 chars with primary keyword in the first half
+- [ ] Description is 120–160 chars, written for humans
+- [ ] Canonical URL set as absolute URL
+- [ ] `googleBot` directives set (max-image-preview large, max-snippet -1)
+
+**Rendering**
+- [ ] Page is an async Server Component — no `"use client"` on the page file itself
+- [ ] Data fetching is server-side — no `useEffect` fetching for primary content
+- [ ] Interactive elements are isolated into separate client components
+
+**HTML Structure**
+- [ ] Exactly one `<h1>` containing the primary keyword
+- [ ] Heading hierarchy is correct (h1 → h2 → h3, no skipped levels)
+- [ ] Semantic landmark elements used (`<main>`, `<article>`, `<section>`, `<nav>`, `<aside>`)
+- [ ] All dates use `<time dateTime="ISO-8601">`
+- [ ] All lists use `<ul>`/`<ol>`, not div-based
+- [ ] All `<a>` / `<Link>` anchor text is descriptive — no "click here" or "read more"
+- [ ] Internal links use `<Link>` (not `<a>`); external links have `rel="noopener noreferrer"`
+
+**Images**
+- [ ] All content images use `<Image>` from `next/image` — no raw `<img>` tags
+- [ ] Every `<Image>` has explicit `width`, `height`, and descriptive `alt`
+- [ ] Hero/LCP image has `priority` prop set
+- [ ] Responsive images have `sizes` prop
+
+**Structured Data**
+- [ ] `JsonLd` component created at `src/components/JsonLd.tsx` if it doesn't exist
+- [ ] Correct schema type applied for this page type (Article / Product / FAQ / JobPosting / etc.)
+- [ ] Root layout has `WebSite` + `Organization` JSON-LD
+
+**Infrastructure**
+- [ ] `src/app/sitemap.ts` exists — flag or create if missing
+- [ ] `src/app/robots.ts` exists — flag or create if missing
+- [ ] URL slug is kebab-case and descriptive — flag to supervisor if not

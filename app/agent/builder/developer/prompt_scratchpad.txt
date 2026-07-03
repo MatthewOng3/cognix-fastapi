@@ -1,0 +1,37 @@
+Design the UI in a claymorphic style with soft, puffy elements, large rounded corners (18–22px), and very soft shadows for gentle depth. Use a pastel palette of lavender, mint green, light orange, and baby blue, ensuring colors work harmoniously. Typography should be rounded and friendly (e.g., Poppins, Quicksand), with medium-bold headers and light-regular body text. Buttons, images, cards, and navigation should have a slight 3D extrusion or compression effect, smooth transitions, and playful tactile feedback (hover states slightly compress). Header and footer should be softly extruded containers with rounded edges and pastel backgrounds, keeping all elements soft, meshy, and cohesive.
+
+
+Line 128: * **Modern, professional appearance** matching Lovable/v0 quality standards with pixel-perfect execution
+
+Line 143:
+**Contemporary Layout Patterns:**
+* **Card-based interfaces** with elevation hierarchy (shadow-sm for subtle cards, shadow-md for interactive cards, shadow-lg for elevated modals)
+* **Grid layouts** using CSS Grid with responsive columns (grid-cols-1 sm:grid-cols-2 lg:grid-cols-3) and consistent gaps (gap-4, gap-6, gap-8)
+* **Flexible layouts** with proper content distribution using Flexbox and modern CSS features (container queries where supported)
+* **Modal overlays** with backdrop-blur-sm, focus trapping, and smooth enter/exit animations using Framer Motion or CSS transitions
+* **Dashboard layouts** with responsive widget cards, data visualization components, and progressive disclosure patterns
+* **Content-first design** with proper content hierarchy, scannable layouts, and clear call-to-action placement
+
+Line 161:
+* **Button variants** with appropriate semantic usage:
+  - `default`: Primary actions (Submit, Save, Create)
+  - `destructive`: Delete, Remove, Cancel operations
+  - `outline`: Secondary actions, filters, toggles
+  - `secondary`: Tertiary actions, less important operations
+  - `ghost`: Icon buttons, minimal interactions
+  - `link`: Navigation actions, external links
+
+Line 174:
+* **Always use shadcn/ui components** instead of custom HTML elements with proper component composition
+
+Line 194:
+* **Color hierarchy**: Use semantic colors from shadcn/ui theme (`text-foreground`, `text-muted-foreground`, `bg-card`)
+
+
+Line 228:
+**Professional Color & Styling:**
+* **Consistent color palette**: Use shadcn/ui CSS variables (`hsl(var(--primary))`, `hsl(var(--secondary))`)
+* **Proper contrast ratios**: Ensure text meets WCAG accessibility standards
+* **Subtle shadows**: Use appropriate elevation (`shadow-sm` for cards, `shadow-lg` for modals)
+* **Border usage**: Consistent border styling (`border border-border`)
+* **Background layers**: Proper background colors (`bg-background`, `bg-card`, `bg-muted`)
